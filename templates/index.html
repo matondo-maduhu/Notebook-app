@@ -25,7 +25,7 @@
             <label class="search">
                 <span class="sr-only">Tafuta notes</span>
                 <span data-icon="search"></span>
-                <input id="search" type="search" placeholder="Tafuta notes" autocomplete="off" enterkeyhint="search">
+                <input id="search" type="search" placeholder="Tafuta... (#lebo, :picha, :sauti)" autocomplete="off" enterkeyhint="search">
             </label>
             <button id="view-btn" class="icon-btn" type="button" aria-label="Badilisha mpangilio"></button>
             <button id="settings-btn" class="icon-btn" type="button" aria-label="Mipangilio" data-icon="settings"></button>
@@ -66,7 +66,11 @@
             <div id="ed-menu" class="menu" role="menu" hidden>
                 <button type="button" role="menuitem" data-act="share" data-icon="share">Shiriki</button>
                 <button type="button" role="menuitem" data-act="copy" data-icon="copy">Nakili maandishi</button>
+                <button type="button" role="menuitem" data-act="export" data-icon="image">PDF / picha nzuri</button>
                 <button type="button" role="menuitem" data-act="txt" data-icon="download">Pakua kama faili</button>
+                <button type="button" role="menuitem" data-act="lock" data-icon="lock" id="ed-lock">Funga kwa PIN</button>
+                <button type="button" role="menuitem" data-act="ics" data-icon="calendar" id="ed-ics" hidden>Ongeza kwenye kalenda ya simu</button>
+                <button type="button" role="menuitem" data-act="font" data-icon="heading" id="ed-font">Herufi: Kawaida</button>
                 <button type="button" role="menuitem" data-act="duplicate" data-icon="copy">Tengeneza nakala</button>
                 <button type="button" role="menuitem" data-act="convert" data-icon="check-square" id="ed-convert">Geuza kuwa orodha</button>
                 <button type="button" role="menuitem" data-act="delete" data-icon="trash" class="danger">Futa</button>
@@ -76,6 +80,7 @@
         <div class="ed-scroll">
             <input id="ed-title" class="ed-title" type="text" placeholder="Kichwa" maxlength="300" aria-label="Kichwa cha note" autocomplete="off">
             <div id="ed-images" class="ed-images" hidden></div>
+            <div id="ed-audios" class="ed-audios" hidden></div>
             <div id="ed-body" class="ed-body is-empty" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Maandishi ya note" data-placeholder="Andika hapa..." spellcheck="true"></div>
             <div id="ed-list" class="ed-list" hidden>
                 <div id="ed-items"></div>
@@ -96,6 +101,11 @@
                     </span>
                     <input id="ed-due" type="date" tabindex="-1" aria-label="Tarehe ya mwisho">
                 </span>
+                <span id="ed-time-row" class="due-time" hidden>
+                    <span class="due-time-lbl">Kikumbusho saa</span>
+                    <input id="ed-due-time" type="time" aria-label="Saa ya kikumbusho">
+                    <button id="ed-time-clear" type="button" aria-label="Ondoa saa" data-icon="x"></button>
+                </span>
             </div>
         </div>
 
@@ -110,7 +120,17 @@
                 <span class="tool-sep" aria-hidden="true"></span>
             </span>
             <button type="button" class="tool" data-cmd="image" aria-label="Ongeza picha" data-icon="image"></button>
+            <button type="button" class="tool" data-cmd="mic" aria-label="Rekodi sauti" data-icon="mic"></button>
+            <button type="button" class="tool" data-cmd="draw" aria-label="Chora kwa kidole" data-icon="pen"></button>
             <input id="img-input" type="file" accept="image/*" multiple hidden>
+        </div>
+
+        <div id="recbar" class="recbar" hidden role="status" aria-live="polite">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span id="rec-time" class="rec-time">0:00</span>
+            <span class="rec-hint">Inarekodi...</span>
+            <button id="rec-cancel" class="btn" type="button">Ghairi</button>
+            <button id="rec-stop" class="btn primary" type="button">Maliza</button>
         </div>
 
         <div id="colorpop" class="colorpop" role="group" aria-label="Rangi ya maandishi" hidden></div>
@@ -222,6 +242,43 @@
         </form>
     </dialog>
 
+    <!-- Kuchora -->
+    <dialog id="drawdlg" class="drawdlg" aria-label="Chora">
+        <header class="dr-top">
+            <button id="dr-close" class="icon-btn" type="button" aria-label="Funga" data-icon="x"></button>
+            <span class="dr-spacer"></span>
+            <button id="dr-undo" class="icon-btn" type="button" aria-label="Tendua mstari" data-icon="undo"></button>
+            <button id="dr-clear" class="icon-btn" type="button" aria-label="Futa yote" data-icon="trash"></button>
+            <button id="dr-save" class="btn primary" type="button">Weka kwenye note</button>
+        </header>
+        <div id="dr-stage" class="dr-stage"><canvas id="dr-canvas"></canvas></div>
+        <div class="dr-tools">
+            <div id="dr-colors" class="dr-row" role="radiogroup" aria-label="Rangi ya kalamu"></div>
+            <div class="dr-row">
+                <div id="dr-sizes" class="dr-sizes" role="radiogroup" aria-label="Unene"></div>
+                <button id="dr-erase" class="btn" type="button" aria-pressed="false">Kifutio</button>
+                <div id="dr-papers" class="dr-papers" role="radiogroup" aria-label="Karatasi"></div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Kuhamisha note: PDF / picha -->
+    <dialog id="exportdlg" class="sheet exportdlg" aria-labelledby="ex-title">
+        <header class="set-head">
+            <h2 id="ex-title">PDF / picha nzuri</h2>
+            <button id="ex-close" class="icon-btn" type="button" aria-label="Funga" data-icon="x"></button>
+        </header>
+        <div class="sheet-body">
+            <div class="ex-stage"><img id="ex-prev" alt="Muonekano wa ukurasa wa kwanza"><div id="ex-busy" class="ex-busy">Inatengeneza...</div></div>
+            <div id="ex-themes" class="ex-themes" role="radiogroup" aria-label="Mtindo wa frame"></div>
+            <p id="ex-pages" class="hint"></p>
+            <div class="ex-actions">
+                <button id="ex-pdf" class="btn primary" type="button">Pakua PDF</button>
+                <button id="ex-img" class="btn" type="button">Shiriki picha</button>
+            </div>
+        </div>
+    </dialog>
+
     <!-- Vichujio na lebo -->
     <dialog id="navsheet" class="sheet dd" aria-labelledby="nav-title">
         <header class="set-head">
@@ -264,7 +321,7 @@
     </dialog>
 
     <!-- Kufunga kwa PIN -->
-    <div id="lock" class="lock" hidden role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <dialog id="lock" class="lock" hidden aria-labelledby="lock-title">
         <div class="lock-card">
             <svg class="logo big" viewBox="0 0 48 48" aria-hidden="true">
                 <rect width="48" height="48" rx="12" fill="#0a7d55"/>
@@ -278,7 +335,7 @@
             <button id="lock-forgot" class="link" type="button">Umesahau PIN?</button>
             <button id="lock-cancel" class="link" type="button">Ghairi</button>
         </div>
-    </div>
+    </dialog>
 
     <div id="toast" class="toast" role="status" hidden>
         <span id="toast-msg"></span>
@@ -288,6 +345,7 @@
     <script src="{{ url_for('static', filename='media.js') }}"></script>
     <script src="{{ url_for('static', filename='rich.js') }}"></script>
     <script src="{{ url_for('static', filename='backgrounds.js') }}"></script>
+    <script src="{{ url_for('static', filename='export.js') }}"></script>
     <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
