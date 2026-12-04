@@ -77,3 +77,12 @@ Hakuna akaunti, matangazo wala ukusanyaji wa data. Tazama `/privacy`.
 - **Picha kwenye notes**: hadi picha 12 kwa note, zinahifadhiwa kwenye simu (IndexedDB), na zinaingia kwenye nakala ya akiba (backup).
 - **Mandharinyuma**: miundo 12 ya kuchagua, au picha yako kutoka kwenye simu.
 - **Kuburuta kupanga upya**: chagua Mipangilio > "Mpangilio wangu", kisha buruta kwa alama ya vitone kwenye kila note. Vipengee vya orodha vinaburutwa pia.
+
+## Toleo 2.0
+
+- **PDF / picha nzuri:** frame 5 (Dhahabu, Zumaridi, Waridi, Usiku, Safi), kurasa nyingi, picha na rangi vinaingia. (`static/export.js`)
+- **Kufunga note kwa PIN**, **kurekodi sauti**, **kuchora kwa kidole**.
+- **Vikumbusho vya saa** (arifa app ikiwa wazi/nyuma) na **kuongeza kwenye kalenda ya simu (.ics)** kwa kengele ya kweli.
+- **Utafutaji:** `#lebo`, `:picha`, `:sauti`, `:orodha`, `:ratiba`, `:imefungwa`, `:bandika`, `:rangi`, pamoja na maneno.
+- **Aina ya herufi** kwa kila note: Kawaida, Kitabu, Mashine, Mkono.
+- Nakala ya akiba inabeba picha na sauti.
