@@ -175,9 +175,10 @@
             r.readAsDataURL(blob);
         });
     }
+    const OK_TYPES = /^(image\/(jpeg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a))$/;
     function dataURLToBlob(dataUrl) {
-        const m = /^data:(image\/(?:jpeg|png|webp|gif));(base64),(.*)$/s.exec(dataUrl || "");
-        if (!m) return null;
+        const m = /^data:([\w.+-]+\/[\w.+-]+)((?:;[\w=.+-]+)*);base64,(.*)$/s.exec(dataUrl || "");
+        if (!m || !OK_TYPES.test(m[1])) return null;
         const bin = atob(m[3]);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

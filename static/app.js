@@ -47,6 +47,12 @@
         settings: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
         layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
         textcolor: '<path d="M5 17L12 3l7 14"/><path d="M8 12h8"/><line x1="4" y1="21" x2="20" y2="21" stroke-width="3"/>',
+        lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+        mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/>',
+        pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+        play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+        pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+        undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
         grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
         list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
         lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -122,7 +128,7 @@
         if (!n.due) return null;
         const finished = isFinished(n);
         const overdue = n.due < todayStr() && !finished;
-        return { overdue, finished, text: (overdue ? "Imechelewa · " : "") + fmtDue(n.due) };
+        return { overdue, finished, text: (overdue ? "Imechelewa · " : "") + fmtDue(n.due) + (n.dueTime ? " · " + n.dueTime : "") };
     }
 
     /* ===================== Hifadhi ===================== */
@@ -174,7 +180,7 @@
             id: uid(), type, title: "", body: "",
             items: type === "list" ? [newItem("")] : [],
             color: "default", pinned: false, archived: false, trashedAt: null,
-            tags: [], due: null, html: "", images: [], bg: "", bgTone: "", order: -t,
+            tags: [], due: null, dueTime: "", notified: "", font: "", html: "", images: [], audios: [], bg: "", bgTone: "", order: -t,
             createdAt: t, updatedAt: t,
         };
     }
@@ -200,6 +206,9 @@
                   .map((i) => ({ id: str(i && i.id, 64), w: num(i && i.w, 0), h: num(i && i.h, 0) }))
                   .filter((i) => /^[\w-]{1,64}$/.test(i.id))
             : [];
+        const audios = Array.isArray(raw.audios)
+            ? raw.audios.slice(0, 10).map((x) => ({ id: str(x && x.id, 64), dur: Math.max(0, Math.min(7200, num(x && x.dur, 0))) })).filter((x) => /^[\w-]{1,64}$/.test(x.id))
+            : [];
         const bg =
             typeof raw.bg === "string" && /^[pu]:[\w-]{1,64}$/.test(raw.bg) && (raw.bg[0] === "u" || Bg.byId(raw.bg.slice(2)))
                 ? raw.bg
@@ -209,7 +218,8 @@
             type: raw.type === "list" ? "list" : "text",
             title: str(raw.title, 300),
             body: str(raw.body, 100000) || (html ? Rich.toPlain(html).slice(0, 100000) : ""),
-            html, images, bg,
+            html, images, audios, bg,
+            locked: raw.locked === true,
             titleColor: Rich.COLORS.some((c) => c.id === raw.titleColor) ? raw.titleColor : "",
             bgTone: bg && raw.bgTone === "light" ? "light" : bg ? "dark" : "",
             order: Number.isFinite(raw.order) ? raw.order : -num(raw.createdAt, t),
@@ -218,6 +228,9 @@
             pinned: !!raw.pinned,
             archived: !!raw.archived,
             trashedAt: Number.isFinite(raw.trashedAt) ? raw.trashedAt : null,
+            dueTime: typeof raw.dueTime === "string" && /^\d{2}:\d{2}$/.test(raw.dueTime) ? raw.dueTime : "",
+            notified: str(raw.notified, 24),
+            font: ["serif", "mono", "hand"].includes(raw.font) ? raw.font : "",
             due: typeof raw.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.due) ? raw.due : null,
             createdAt: num(raw.createdAt, t),
             updatedAt: num(raw.updatedAt, t),
@@ -310,7 +323,7 @@
     }
     // Dirisha (dialog) lililo wazi huzuia kila kitu nje yake, kwa hiyo ujumbe huwekwa ndani yake.
     function placeToast(box) {
-        const open = $$("dialog[open]:not(#confirm)");
+        const open = $$("dialog[open]:not(#confirm):not(#lock)");
         const host = open[open.length - 1] || document.body;
         if (box.parentNode !== host) host.append(box);
     }
@@ -349,7 +362,7 @@
         if (history.state && history.state.modal) history.back();
     }
     window.addEventListener("popstate", () => {
-        $$("dialog[open]").forEach((d) => d.close());
+        $$("dialog[open]:not(#lock)").forEach((d) => d.close());
     });
 
     function confirmDialog(message, okLabel = "Futa", danger = true) {
@@ -372,7 +385,7 @@
     }
 
     function matches(n, q) {
-        const hay = [n.title, n.body, n.items.map((i) => i.text).join(" "), n.tags.join(" ")].join("\n").toLowerCase();
+        const hay = (n.locked ? [n.title, n.tags.join(" ")] : [n.title, n.body, n.items.map((i) => i.text).join(" "), n.tags.join(" ")]).join("\n").toLowerCase();
         return hay.includes(q);
     }
 
@@ -389,7 +402,26 @@
             if (f.startsWith("tag:") && !n.tags.includes(f.slice(4))) return false;
             return true;
         });
-        if (q) list = list.filter((n) => matches(n, q));
+        if (q) {
+            const words = q.split(/\s+/).filter(Boolean);
+            const tagQ = words.filter((w) => w.startsWith("#") && w.length > 1).map((w) => w.slice(1));
+            const ops = words.filter((w) => w.startsWith(":") && w.length > 1).map((w) => w.slice(1));
+            const text = words.filter((w) => !w.startsWith("#") && !w.startsWith(":")).join(" ");
+            const opOk = {
+                picha: (n) => n.images.length > 0,
+                sauti: (n) => n.audios.length > 0,
+                orodha: (n) => n.type === "list",
+                ratiba: (n) => !!n.due,
+                imefungwa: (n) => n.locked,
+                bandika: (n) => n.pinned,
+                rangi: (n) => n.color !== "default" || !!n.bg,
+            };
+            list = list.filter((n) =>
+                tagQ.every((t) => n.tags.some((x) => x.toLowerCase().includes(t))) &&
+                ops.every((o) => (opOk[o] ? opOk[o](n) : true)) &&
+                (!text || matches(n, text))
+            );
+        }
         const key = state.settings.sort;
         list.sort((a, b) => {
             if (f === "due") return a.due.localeCompare(b.due) || b.updatedAt - a.updatedAt;
@@ -678,8 +710,9 @@
         const q = state.query;
         const trashed = !!n.trashedAt;
         const hasBg = !!bgInfo(n);
-        const card = h("article", { class: "card" + (trashed ? " in-trash" : "") + (state.sel.has(n.id) ? " selected" : "") + (n.images.length ? " has-cover" : ""), "data-color": hasBg ? "default" : n.color, "data-id": n.id });
+        const card = h("article", { class: "card" + (trashed ? " in-trash" : "") + (state.sel.has(n.id) ? " selected" : "") + (n.images.length && !n.locked ? " has-cover" : ""), "data-color": hasBg ? "default" : n.color, "data-id": n.id });
         applyBg(card, n, "c");
+        if (n.font) card.dataset.font = n.font;
         attachSelect(card, n);
         if (state.sel.has(n.id)) {
             const badge = h("span", { class: "sel-badge" });
@@ -699,7 +732,7 @@
             });
         }
 
-        if (n.images.length) {
+        if (n.images.length && !n.locked) {
             const cover = h("div", { class: "card-cover" });
             const im = h("img", { alt: "", loading: "lazy", draggable: "false" });
             setImgSrc(im, n.images[0].id);
@@ -728,7 +761,11 @@
             card.append(t);
         }
 
-        if (n.type === "list") {
+        if (n.locked) {
+            const lk = h("p", { class: "card-locked" });
+            lk.append(svgIcon("lock"), "Imefungwa kwa PIN");
+            card.append(lk);
+        } else if (n.type === "list") {
             const shown = n.items.filter((i) => i.text.trim());
             const open = shown.filter((i) => !i.done);
             const done = shown.filter((i) => i.done);
@@ -762,11 +799,17 @@
             }
         }
 
-        if (!n.title && !n.body.trim() && !n.items.some((i) => i.text.trim()) && !n.images.length) {
+        if (!n.locked && !n.title && !n.body.trim() && !n.items.some((i) => i.text.trim()) && !n.images.length) {
             card.append(h("p", { class: "card-body" }, "Note tupu"));
         }
 
         const di = dueInfo(n);
+        if (n.audios.length && !n.locked) {
+            const secs = n.audios.reduce((s, x) => s + x.dur, 0);
+            const row0 = h("p", { class: "card-audio" });
+            row0.append(svgIcon("mic"), n.audios.length === 1 ? "Sauti " + fmtDur(secs) : "Sauti " + n.audios.length + " (" + fmtDur(secs) + ")");
+            card.append(row0);
+        }
         if (n.tags.length || di) {
             const row = h("div", { class: "card-tags" });
             if (di) {
@@ -1043,6 +1086,245 @@
     }
 
     /* ---- Picha za note ---- */
+    function fmtDur(s) {
+        s = Math.max(0, Math.round(s));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    /* ---- Kuchora kwa kidole ---- */
+    const drDlg = $("#drawdlg"), drCanvas = $("#dr-canvas"), drCtx = drCanvas.getContext("2d");
+    const DR_COLORS = ["#1b1b1b", "#d93025", "#e8890c", "#0a7d55", "#1a5fd0", "#7a3fc4", "#ffffff"];
+    const DR_SIZES = [3, 7, 14];
+    const DR_PAPERS = [["#ffffff", "Nyeupe"], ["#fbf1d9", "Krimu"], ["#16201b", "Giza"]];
+    let drStrokes = [], drCur = null, drColor = DR_COLORS[0], drSize = DR_SIZES[1], drErase = false, drPaper = DR_PAPERS[0][0], drW = 0, drH = 0, drDpr = 1;
+
+    function drRedraw() {
+        drCtx.setTransform(drDpr, 0, 0, drDpr, 0, 0);
+        drCtx.fillStyle = drPaper;
+        drCtx.fillRect(0, 0, drW, drH);
+        drCtx.lineCap = "round";
+        drCtx.lineJoin = "round";
+        drStrokes.forEach(drPaint);
+    }
+    function drPaint(s) {
+        drCtx.strokeStyle = s.erase ? drPaper : s.color;
+        drCtx.fillStyle = drCtx.strokeStyle;
+        drCtx.lineWidth = s.size;
+        const p = s.pts;
+        if (p.length === 1) { drCtx.beginPath(); drCtx.arc(p[0][0], p[0][1], s.size / 2, 0, Math.PI * 2); drCtx.fill(); return; }
+        drCtx.beginPath();
+        drCtx.moveTo(p[0][0], p[0][1]);
+        for (let i = 1; i < p.length - 1; i++) {
+            const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+            drCtx.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+        }
+        const last = p[p.length - 1];
+        drCtx.lineTo(last[0], last[1]);
+        drCtx.stroke();
+    }
+    function drSizeCanvas() {
+        const stage = $("#dr-stage");
+        const r = stage.getBoundingClientRect();
+        drW = Math.max(200, Math.floor(r.width));
+        drH = Math.max(200, Math.floor(r.height));
+        drDpr = Math.min(2, window.devicePixelRatio || 1);
+        drCanvas.width = Math.round(drW * drDpr);
+        drCanvas.height = Math.round(drH * drDpr);
+        drCanvas.style.width = drW + "px";
+        drCanvas.style.height = drH + "px";
+        drRedraw();
+    }
+    function drBuildTools() {
+        const cb = $("#dr-colors"); cb.textContent = "";
+        DR_COLORS.forEach((c) => {
+            const b = h("button", { type: "button", class: "dr-color", role: "radio", "aria-label": "Rangi " + c, "aria-checked": String(c === drColor && !drErase), onclick: () => { drColor = c; drErase = false; drBuildTools(); } });
+            b.style.background = c;
+            cb.append(b);
+        });
+        const sb = $("#dr-sizes"); sb.textContent = "";
+        DR_SIZES.forEach((s) => {
+            const b = h("button", { type: "button", class: "dr-size", role: "radio", "aria-label": "Unene " + s, "aria-checked": String(s === drSize), onclick: () => { drSize = s; drBuildTools(); } });
+            const dot = h("i"); dot.style.width = dot.style.height = Math.min(22, s + 4) + "px";
+            b.append(dot);
+            sb.append(b);
+        });
+        $("#dr-erase").setAttribute("aria-pressed", String(drErase));
+        const pb = $("#dr-papers"); pb.textContent = "";
+        DR_PAPERS.forEach(([c, name]) => {
+            const b = h("button", { type: "button", class: "dr-paper", role: "radio", "aria-label": "Karatasi " + name, "aria-checked": String(c === drPaper), onclick: () => {
+                const wasDefaultInk = drColor === DR_COLORS[0] || drColor === "#ffffff";
+                drPaper = c;
+                if (wasDefaultInk) drColor = c === "#16201b" ? "#ffffff" : DR_COLORS[0];
+                drRedraw(); drBuildTools();
+            } });
+            b.style.background = c;
+            pb.append(b);
+        });
+    }
+    function openDraw() {
+        if (!cur) return;
+        if (cur.images.length >= MAX_IMAGES) return toast(`Kikomo ni picha ${MAX_IMAGES} kwa kila note`);
+        drStrokes = []; drCur = null; drErase = false; drPaper = DR_PAPERS[0][0]; drColor = DR_COLORS[0];
+        drBuildTools();
+        drDlg.showModal();
+        requestAnimationFrame(drSizeCanvas);
+    }
+    function drPos(e) {
+        const r = drCanvas.getBoundingClientRect();
+        return [e.clientX - r.left, e.clientY - r.top];
+    }
+    drCanvas.addEventListener("pointerdown", (e) => {
+        if (e.button > 0) return;
+        e.preventDefault();
+        drCanvas.setPointerCapture(e.pointerId);
+        drCur = { color: drColor, size: drErase ? drSize * 2.2 : drSize, erase: drErase, pts: [drPos(e)] };
+        drStrokes.push(drCur);
+        drPaint(drCur);
+    });
+    drCanvas.addEventListener("pointermove", (e) => {
+        if (!drCur) return;
+        e.preventDefault();
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        (evs.length ? evs : [e]).forEach((ev) => drCur.pts.push(drPos(ev)));
+        drRedraw();
+    });
+    const drEnd = () => { drCur = null; };
+    drCanvas.addEventListener("pointerup", drEnd);
+    drCanvas.addEventListener("pointercancel", drEnd);
+    $("#dr-undo").addEventListener("click", () => { drStrokes.pop(); drRedraw(); });
+    $("#dr-clear").addEventListener("click", () => { drStrokes = []; drRedraw(); });
+    $("#dr-erase").addEventListener("click", () => { drErase = !drErase; drBuildTools(); });
+    $("#dr-close").addEventListener("click", () => drDlg.close());
+    drDlg.addEventListener("cancel", (e) => { if (drStrokes.length && !confirm("Funga bila kuweka mchoro?")) e.preventDefault(); });
+    window.addEventListener("resize", () => { if (drDlg.open) drSizeCanvas(); });
+    $("#dr-save").addEventListener("click", async () => {
+        const note = cur;
+        if (!note || !drStrokes.length) return toast("Chora kitu kwanza");
+        const blob = await new Promise((r) => drCanvas.toBlob(r, "image/jpeg", 0.92));
+        if (!blob) return toast("Imeshindwa kuhifadhi mchoro");
+        const id = uid();
+        const w = drCanvas.width, h2 = drCanvas.height;
+        const saved = await Media.put({ id, blob, w, h: h2 });
+        note.images.push({ id, w, h: h2 });
+        Media.persist();
+        drDlg.close();
+        if (cur === note) { renderEdImages(); touch(); } else { note.updatedAt = now(); flushSave(); render(); }
+        toast(saved === false ? "Mchoro umehifadhiwa kwa muda tu" : "Mchoro umeongezwa");
+    });
+
+    /* ---- Sauti: kurekodi na kucheza ---- */
+    const MAX_AUDIOS = 5, MAX_REC_SECONDS = 600;
+    let recording = null, curAudio = null;
+
+    function stopPlayback() {
+        if (curAudio) { curAudio.el.pause(); curAudio.btn.setAttribute("aria-label", "Cheza"); curAudio.btn.replaceChildren(svgIcon("play")); curAudio = null; }
+    }
+
+    async function renderEdAudios() {
+        stopPlayback();
+        const box = $("#ed-audios");
+        box.textContent = "";
+        box.hidden = cur.audios.length === 0;
+        cur.audios.forEach((au, idx) => {
+            const btn = h("button", { class: "icon-btn aud-play", type: "button", "aria-label": "Cheza" });
+            btn.append(svgIcon("play"));
+            const bar = h("input", { class: "aud-bar", type: "range", min: "0", max: "1000", value: "0", "aria-label": "Mahali pa sauti" });
+            const time = h("span", { class: "aud-time" }, "0:00 / " + fmtDur(au.dur));
+            const rm = h("button", { class: "icon-btn", type: "button", "aria-label": "Ondoa sauti" });
+            rm.append(svgIcon("x"));
+            const row = h("div", { class: "aud" }, btn, bar, time, rm);
+            let el = null;
+            const load = async () => {
+                if (el) return el;
+                const u = await Media.url(au.id);
+                if (!u) { toast("Sauti haipatikani"); return null; }
+                el = new Audio(u);
+                el.addEventListener("timeupdate", () => {
+                    const d = au.dur || el.duration || 1;
+                    bar.value = String(Math.min(1000, Math.round((el.currentTime / d) * 1000)));
+                    time.textContent = fmtDur(el.currentTime) + " / " + fmtDur(au.dur || el.duration);
+                });
+                el.addEventListener("ended", () => { stopPlayback(); bar.value = "0"; });
+                return el;
+            };
+            btn.addEventListener("click", async () => {
+                if (curAudio && curAudio.btn === btn) return stopPlayback();
+                stopPlayback();
+                const a2 = await load();
+                if (!a2) return;
+                try { await a2.play(); } catch (e) { return toast("Imeshindwa kucheza sauti"); }
+                btn.replaceChildren(svgIcon("pause"));
+                btn.setAttribute("aria-label", "Simamisha");
+                curAudio = { el: a2, btn };
+            });
+            bar.addEventListener("input", async () => {
+                const a2 = await load();
+                if (a2) a2.currentTime = (Number(bar.value) / 1000) * (au.dur || a2.duration || 0);
+            });
+            rm.addEventListener("click", () => {
+                stopPlayback();
+                const i = cur.audios.indexOf(au);
+                if (i < 0) return;
+                cur.audios.splice(i, 1);
+                touch();
+                renderEdAudios();
+                toast("Sauti imeondolewa", "Tendua", () => { cur.audios.splice(Math.min(i, cur.audios.length), 0, au); touch(); renderEdAudios(); });
+            });
+            box.append(row);
+        });
+    }
+
+    async function startRecording() {
+        if (!cur) return;
+        if (cur.audios.length >= MAX_AUDIOS) return toast("Kikomo ni sauti " + MAX_AUDIOS + " kwa kila note");
+        if (!navigator.mediaDevices || !window.MediaRecorder) return toast("Kivinjari hiki hakiwezi kurekodi sauti");
+        let stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch (e) { return toast("Ruhusa ya maikrofoni haijatolewa"); }
+        const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+        const mime = types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+        const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+        const chunks = [];
+        const note = cur;
+        const t0 = Date.now();
+        recording = { rec, stream, note, cancelled: false, timer: 0 };
+        rec.addEventListener("dataavailable", (e) => { if (e.data && e.data.size) chunks.push(e.data); });
+        rec.addEventListener("stop", async () => {
+            clearInterval(recording && recording.timer);
+            stream.getTracks().forEach((t) => t.stop());
+            const r = recording;
+            recording = null;
+            $("#recbar").hidden = true;
+            $('[data-cmd="mic"]').setAttribute("aria-pressed", "false");
+            if (!r || r.cancelled || !chunks.length) return;
+            const dur = Math.max(1, Math.round((Date.now() - t0) / 1000));
+            const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
+            const id = uid();
+            const saved = await Media.put({ id, blob, w: 0, h: 0 });
+            note.audios.push({ id, dur });
+            Media.persist();
+            if (cur === note) { touch(); renderEdAudios(); } else { note.updatedAt = now(); flushSave(); render(); }
+            toast(saved === false ? "Sauti imehifadhiwa kwa muda tu (hifadhi haipatikani)" : "Sauti imeongezwa");
+        });
+        rec.start(1000);
+        $("#recbar").hidden = false;
+        $('[data-cmd="mic"]').setAttribute("aria-pressed", "true");
+        $("#rec-time").textContent = "0:00";
+        recording.timer = setInterval(() => {
+            const s = Math.round((Date.now() - t0) / 1000);
+            $("#rec-time").textContent = fmtDur(s);
+            if (s >= MAX_REC_SECONDS) stopRecording(false);
+        }, 500);
+    }
+    function stopRecording(save) {
+        if (!recording) return;
+        recording.cancelled = !save;
+        try { recording.rec.state !== "inactive" && recording.rec.stop(); } catch (e) { /* hakuna */ }
+    }
+    $("#rec-stop").addEventListener("click", () => stopRecording(true));
+    $("#rec-cancel").addEventListener("click", () => stopRecording(false));
+    editor.addEventListener("close", () => { if (recording) stopRecording(false); stopPlayback(); });
+
     function renderEdImages() {
         const box = $("#ed-images");
         box.textContent = "";
@@ -1155,9 +1437,29 @@
         markBgSelected();
     }
 
+    // Notes zilizofunguliwa kwa PIN katika kipindi hiki (zinasahaulika app ikifichwa)
+    const unlockedIds = new Set();
+    async function ensureUnlocked(n) {
+        if (!n.locked || unlockedIds.has(n.id) || !state.settings.pinHash || !cryptoOk) return true;
+        let msg = "";
+        for (;;) {
+            const p = await askPin("PIN ya kufungua note", { cancel: true, message: msg });
+            if (p === null || p === "__reset__") { closePin(); return false; }
+            if (await checkPin(p)) break;
+            msg = pinError("PIN si sahihi");
+        }
+        closePin();
+        unlockedIds.add(n.id);
+        return true;
+    }
+
     function openEditor(id, opts = {}) {
         const n = state.notes.find((x) => x.id === id);
         if (!n || n.trashedAt) return;
+        if (n.locked && !unlockedIds.has(n.id) && state.settings.pinHash && cryptoOk) {
+            ensureUnlocked(n).then((ok) => { if (ok) openEditor(id, opts); });
+            return;
+        }
         cur = n;
         $("#ed-title").value = n.title;
         applyTitleColor();
@@ -1180,8 +1482,14 @@
 
     function refreshEditorChrome() {
         applyEditorBg();
+        editor.dataset.font = cur.font || "";
+        const fontBtn = $("#ed-font");
+        if (fontBtn) fontBtn.lastChild.textContent = "Herufi: " + FONT_NAMES[cur.font || ""];
+        const lockBtn = $("#ed-lock");
+        if (lockBtn) lockBtn.lastChild.textContent = cur.locked ? "Ondoa kufuli ya PIN" : "Funga kwa PIN";
         $$("#ed-colors .dot").forEach((d) => d.setAttribute("aria-checked", String(!cur.bg && d.dataset.color === cur.color)));
         renderEdImages();
+        if (!recording) renderEdAudios();
         const pin = $("#ed-pin");
         pin.setAttribute("aria-pressed", String(cur.pinned));
         pin.setAttribute("aria-label", cur.pinned ? "Ondoa kubandika" : "Bandika juu");
@@ -1340,8 +1648,78 @@
         showEditorType();
     }
 
+    const FONT_NAMES = { "": "Kawaida", serif: "Kitabu", mono: "Mashine", hand: "Mkono" };
+    function cycleFont() {
+        const order = ["", "serif", "mono", "hand"];
+        cur.font = order[(order.indexOf(cur.font || "") + 1) % order.length];
+        touch();
+        refreshEditorChrome();
+    }
+
+    // ---- Kalenda (.ics): inaongeza tukio lenye kengele kwenye kalenda ya simu ----
+    function icsEscape(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+    function exportIcs() {
+        if (!cur || !cur.due) return toast("Weka tarehe kwanza");
+        const d = cur.due.replace(/-/g, "");
+        const pad = (x) => String(x).padStart(2, "0");
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+        let start, end, allDay = !cur.dueTime;
+        if (allDay) {
+            const nx = new Date(cur.due + "T00:00:00"); nx.setDate(nx.getDate() + 1);
+            start = "DTSTART;VALUE=DATE:" + d;
+            end = "DTEND;VALUE=DATE:" + nx.getFullYear() + pad(nx.getMonth() + 1) + pad(nx.getDate());
+        } else {
+            const t = cur.dueTime.replace(":", "") + "00";
+            const e = new Date(cur.due + "T" + cur.dueTime + ":00"); e.setMinutes(e.getMinutes() + 30);
+            start = "DTSTART:" + d + "T" + t;
+            end = "DTEND:" + e.getFullYear() + pad(e.getMonth() + 1) + pad(e.getDate()) + "T" + pad(e.getHours()) + pad(e.getMinutes()) + "00";
+        }
+        const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Daftari Langu//SW", "BEGIN:VEVENT",
+            "UID:" + cur.id + "@daftari-langu", "DTSTAMP:" + stamp, start, end,
+            "SUMMARY:" + icsEscape(cur.title || "Note"), "DESCRIPTION:" + icsEscape(noteText(cur).slice(0, 800)),
+            "BEGIN:VALARM", "TRIGGER:" + (allDay ? "PT9H" : "-PT10M"), "ACTION:DISPLAY", "DESCRIPTION:" + icsEscape(cur.title || "Kikumbusho"), "END:VALARM",
+            "END:VEVENT", "END:VCALENDAR"];
+        downloadBlob(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }), ((cur.title || "kikumbusho").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 40) || "kikumbusho") + ".ics");
+        toast("Fungua faili ili kuongeza kwenye kalenda");
+    }
+
+    // ---- Vikumbusho vya saa (vinafanya kazi app ikiwa wazi au nyuma) ----
+    function reminderKey(n) { return n.due + " " + (n.dueTime || "08:00"); }
+    async function fireReminder(n) {
+        const title = n.locked ? "Note iliyofungwa" : n.title || "Kikumbusho cha note";
+        const body = n.locked ? "Una kikumbusho" : (noteText(n).slice(0, 120) || "Ni wakati wa kikumbusho chako");
+        try {
+            if ("Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) {
+                const reg = await navigator.serviceWorker.ready;
+                await reg.showNotification(title, { body, tag: n.id, icon: "/static/icon-192.png", badge: "/static/icon-192.png", data: { id: n.id }, vibrate: [120, 60, 120] });
+            }
+        } catch (e) { /* hakuna */ }
+        if (!document.hidden) toast("Kikumbusho: " + title, "Fungua", () => openEditor(n.id));
+    }
+    function checkReminders() {
+        const t = Date.now();
+        let changed = false;
+        state.notes.forEach((n) => {
+            if (!n.due || n.trashedAt || n.archived || isFinished(n)) return;
+            const key = reminderKey(n);
+            if (n.notified === key) return;
+            const at = new Date(n.due + "T" + (n.dueTime || "08:00") + ":00").getTime();
+            if (!Number.isFinite(at) || at > t) return;
+            n.notified = key;
+            changed = true;
+            if (t - at < 36 * 3600 * 1000) fireReminder(n);
+        });
+        if (changed) flushSave();
+    }
+    setInterval(checkReminders, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) checkReminders(); });
+
     function renderDue() {
         const has = !!cur.due;
+        $("#ed-time-row").hidden = !has;
+        $("#ed-due-time").value = cur.dueTime || "";
+        $("#ed-ics").hidden = !has;
+        $("#ed-time-clear").hidden = !cur.dueTime;
         $("#ed-due-btn").hidden = has;
         $("#ed-due-chip").hidden = !has;
         $("#ed-due").value = cur.due || "";
@@ -1399,6 +1777,118 @@
             catch (e) { if (e && e.name === "AbortError") return; }
         }
         copyNote();
+    }
+
+    /* ---- PDF / picha nzuri ---- */
+    const Exp = window.DaftariExport;
+    const exDlg = $("#exportdlg");
+    let exCache = new Map(), exToken = 0, exTheme = "dhahabu", exNote = null;
+    try { exTheme = localStorage.getItem("daftari.exportTheme") || exTheme; } catch (e) { /* hakuna */ }
+
+    const exFileName = (ext) => ((exNote.title || "note").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 40) || "note") + ext;
+
+    async function exPages() {
+        if (exCache.has(exTheme)) return exCache.get(exTheme);
+        const pages = await Exp.render(exNote, {
+            theme: exTheme,
+            getBlob: async (id) => { const r = await Media.get(id); return r && r.blob; },
+        });
+        exCache.set(exTheme, pages);
+        return pages;
+    }
+
+    async function exRefresh() {
+        const token = ++exToken;
+        const prev = $("#ex-prev"), busy = $("#ex-busy");
+        busy.hidden = false;
+        $("#ex-themes").querySelectorAll(".ex-theme").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === exTheme)));
+        try {
+            const pages = await exPages();
+            if (token !== exToken) return;
+            const small = document.createElement("canvas");
+            small.width = 560; small.height = Math.round(560 * pages[0].height / pages[0].width);
+            small.getContext("2d").drawImage(pages[0], 0, 0, small.width, small.height);
+            const blob = await new Promise((r) => small.toBlob(r, "image/jpeg", 0.85));
+            if (token !== exToken) return;
+            if (prev.dataset.u) URL.revokeObjectURL(prev.dataset.u);
+            prev.dataset.u = URL.createObjectURL(blob);
+            prev.src = prev.dataset.u;
+            $("#ex-pages").textContent = pages.length === 1 ? "Ukurasa 1 (A4)" : "Kurasa " + pages.length + " (A4)";
+        } catch (e) {
+            $("#ex-pages").textContent = "Imeshindwa kutengeneza. Jaribu tena.";
+        }
+        if (token === exToken) busy.hidden = true;
+    }
+
+    function openExport() {
+        if (!cur) return;
+        if (bodyDirty) syncBody();
+        const empty = !noteText(cur) && !cur.images.length;
+        if (empty) return toast("Note ni tupu");
+        exNote = JSON.parse(JSON.stringify(cur));
+        exCache = new Map();
+        const box = $("#ex-themes");
+        box.textContent = "";
+        Exp.THEMES.forEach((t) => {
+            const b = h("button", { type: "button", class: "ex-theme", role: "radio", "data-id": t.id, "aria-checked": "false", onclick: () => {
+                exTheme = t.id;
+                try { localStorage.setItem("daftari.exportTheme", exTheme); } catch (e) { /* hakuna */ }
+                exRefresh();
+            } }, t.name);
+            b.style.setProperty("--sw-a", t.accent);
+            b.style.setProperty("--sw-p", t.paper);
+            b.style.setProperty("--sw-i", t.ink);
+            box.append(b);
+        });
+        $("#ex-prev").removeAttribute("src");
+        exDlg.showModal();
+        exRefresh();
+    }
+    $("#ex-close").addEventListener("click", () => exDlg.close());
+    exDlg.addEventListener("click", (e) => { if (e.target === exDlg) exDlg.close(); });
+    exDlg.addEventListener("close", () => { exCache = new Map(); exToken++; const p = $("#ex-prev"); if (p.dataset.u) { URL.revokeObjectURL(p.dataset.u); p.dataset.u = ""; } p.removeAttribute("src"); });
+
+    $("#ex-pdf").addEventListener("click", async () => {
+        const btn = $("#ex-pdf");
+        btn.disabled = true;
+        try {
+            const pages = await exPages();
+            const pdf = await Exp.toPDF(pages, { title: exNote.title });
+            downloadBlob(pdf, exFileName(".pdf"));
+            toast("PDF imepakuliwa");
+        } catch (e) { toast("Imeshindwa kutengeneza PDF"); }
+        btn.disabled = false;
+    });
+    $("#ex-img").addEventListener("click", async () => {
+        const btn = $("#ex-img");
+        btn.disabled = true;
+        try {
+            const pages = await exPages();
+            const files = [];
+            for (let i = 0; i < pages.length; i++) files.push(new File([await Exp.toPNG(pages[i])], exFileName(pages.length > 1 ? "-" + (i + 1) + ".png" : ".png"), { type: "image/png" }));
+            if (navigator.canShare && navigator.canShare({ files })) {
+                try { await navigator.share({ files, title: exNote.title || "Note" }); }
+                catch (e) { if (!e || e.name !== "AbortError") throw e; }
+            } else {
+                files.forEach((f) => downloadBlob(f, f.name));
+                toast("Picha imepakuliwa");
+            }
+        } catch (e) { toast("Imeshindwa kutengeneza picha"); }
+        btn.disabled = false;
+    });
+
+    async function toggleLock() {
+        if (!cur) return;
+        if (!cur.locked && !state.settings.pinHash) {
+            toast("Weka PIN kwanza, kisha funga note");
+            await setPinFlow();
+            if (!state.settings.pinHash) return;
+        }
+        cur.locked = !cur.locked;
+        if (cur.locked) unlockedIds.add(cur.id);
+        touch();
+        refreshEditorChrome();
+        toast(cur.locked ? "Note imefungwa kwa PIN" : "Kufuli imeondolewa");
     }
 
     async function copyNote() {
@@ -1460,6 +1950,8 @@
         const cmd = b.dataset.cmd;
         if (cmd === "image") return $("#img-input").click();
         if (cmd === "color") return toggleColorPop(b);
+        if (cmd === "mic") return recording ? stopRecording(true) : startRecording();
+        if (cmd === "draw") return openDraw();
         if (cur.type === "list") return;
         edBody.focus();
         if (cmd === "link") return openLinkDialog();
@@ -1665,6 +2157,10 @@
         else if (act === "copy") copyNote();
         else if (act === "duplicate") duplicateNote();
         else if (act === "txt") downloadNote();
+        else if (act === "export") openExport();
+        else if (act === "lock") toggleLock();
+        else if (act === "ics") exportIcs();
+        else if (act === "font") cycleFont();
         else if (act === "convert") convertType();
         else if (act === "delete") {
             const n = cur;
@@ -1686,8 +2182,18 @@
     // Tarehe ya mwisho
     $("#ed-due-btn").addEventListener("click", openDatePicker);
     $("#ed-due-label").addEventListener("click", openDatePicker);
-    $("#ed-due").addEventListener("change", (e) => { cur.due = e.target.value || null; touch(); renderDue(); });
-    $("#ed-due-clear").addEventListener("click", () => { cur.due = null; touch(); renderDue(); });
+    $("#ed-due").addEventListener("change", (e) => { cur.due = e.target.value || null; if (!cur.due) cur.dueTime = ""; cur.notified = ""; touch(); renderDue(); });
+    $("#ed-due-clear").addEventListener("click", () => { cur.due = null; cur.dueTime = ""; cur.notified = ""; touch(); renderDue(); });
+    $("#ed-due-time").addEventListener("change", (e) => {
+        cur.dueTime = e.target.value || "";
+        cur.notified = "";
+        touch();
+        renderDue();
+        if (cur.dueTime && "Notification" in window && Notification.permission === "default") {
+            Notification.requestPermission().then((p) => { if (p === "denied") toast("Arifa zimekataliwa. Kikumbusho kitaonekana ndani ya app tu."); }).catch(() => {});
+        }
+    });
+    $("#ed-time-clear").addEventListener("click", () => { cur.dueTime = ""; cur.notified = ""; touch(); renderDue(); });
 
     // Rangi
     COLORS.forEach(([id, label]) => {
@@ -1779,6 +2285,7 @@
             const ids = new Set();
             state.notes.forEach((n) => {
                 n.images.forEach((i) => ids.add(i.id));
+                n.audios.forEach((x) => ids.add(x.id));
                 if (n.bg && n.bg[0] === "u") ids.add(n.bg.slice(2));
             });
             if (ids.size) toast("Inatayarisha nakala...");
@@ -1868,6 +2375,7 @@
 
     /* ===================== PIN ===================== */
     const lock = $("#lock");
+    lock.addEventListener("cancel", (e) => e.preventDefault());
     let pinBuf = "";
     let pinResolve = null;
 
@@ -1907,10 +2415,12 @@
             $("#lock-cancel").hidden = !opts.cancel;
             $("#lock-forgot").hidden = !opts.forgot;
             lock.hidden = false;
+            if (!lock.open) { try { lock.showModal(); } catch (e) { /* hakuna */ } }
             updateDots();
         });
     }
     function closePin() {
+        if (lock.open) lock.close();
         lock.hidden = true;
         pinBuf = "";
         pinResolve = null;
@@ -2016,9 +2526,10 @@
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
             hiddenAt = now();
+            unlockedIds.clear();
             flushSave();
         } else if (state.settings.pinHash && hiddenAt && now() - hiddenAt > 60000 && lock.hidden) {
-            $$("dialog[open]").forEach((d) => d.close());
+            $$("dialog[open]:not(#lock)").forEach((d) => d.close());
             unlockFlow();
         }
     });
@@ -2046,7 +2557,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
-        if (!lock.hidden || $("dialog[open]")) return;
+        if (!lock.hidden || $("dialog[open]:not(#lock)")) return;
         const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#search").focus(); }
         else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -2057,7 +2568,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && state.sel.size && lock.hidden && !$("dialog[open]")) { state.sel.clear(); render(); }
+        if (e.key === "Escape" && state.sel.size && lock.hidden && !$("dialog[open]:not(#lock)")) { state.sel.clear(); render(); }
     });
 
     /* ===================== Anza ===================== */
@@ -2075,6 +2586,7 @@
         const keep = new Set();
         state.notes.forEach((n) => {
             n.images.forEach((i) => keep.add(i.id));
+            n.audios.forEach((x) => keep.add(x.id));
             if (n.bg && n.bg[0] === "u") keep.add(n.bg.slice(2));
         });
         Media.gc(keep).catch(() => {});
@@ -2088,6 +2600,7 @@
         applyFont();
         render();
         setTimeout(gcMedia, 3000);
+        setTimeout(checkReminders, 1500);
         if (state.settings.pinHash && cryptoOk) await unlockFlow();
         handleLaunchParams();
     }

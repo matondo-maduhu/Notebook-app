@@ -1,5 +1,5 @@
 /* Service worker ya Daftari Langu: inaiwezesha app kufanya kazi bila intaneti. */
-const VERSION = "daftari-v14";
+const VERSION = "daftari-v18";
 const SHELL = [
   "/",
   "/privacy",
@@ -9,6 +9,7 @@ const SHELL = [
   "/static/media.js",
   "/static/rich.js",
   "/static/backgrounds.js",
+  "/static/export.js",
   "/static/icon-192.png",
   "/static/icon-512.png",
 ];
@@ -51,5 +52,16 @@ self.addEventListener("fetch", (event) => {
     fetch(req)
       .then((res) => remember(req, res))
       .catch(() => caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match("/") : undefined)))
+  );
+});
+
+// Gusa arifa ya kikumbusho: fungua app
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) if ("focus" in c) return c.focus();
+      return self.clients.openWindow("/");
+    })
   );
 });

@@ -758,3 +758,71 @@ body.is-dragging * { cursor: grabbing !important; }
 .card-title[data-c="purple"], .ed-title[data-c="purple"] { --tc-x: var(--tc-purple); }
 .card-title[data-c="pink"], .ed-title[data-c="pink"] { --tc-x: var(--tc-pink); }
 .card-title[data-c="gray"], .ed-title[data-c="gray"] { --tc-x: var(--tc-gray); }
+
+/* ---- PDF / picha ---- */
+.exportdlg { max-width: 460px; }
+.ex-stage { position: relative; display: grid; place-items: center; min-height: 240px; background: var(--hover); border-radius: 14px; padding: 12px; }
+.ex-stage img { max-height: 46vh; max-width: 100%; border-radius: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.28); background: #fff; }
+.ex-stage img:not([src]) { visibility: hidden; }
+.ex-busy { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: color-mix(in srgb, var(--surface) 70%, transparent); border-radius: 14px; }
+.ex-busy[hidden] { display: none; }
+.ex-themes { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
+.ex-theme { flex: none; display: grid; gap: 6px; justify-items: center; border: 0; background: none; color: var(--ink); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.ex-theme::before { content: ""; width: 46px; height: 60px; border-radius: 8px; background: var(--sw-p); border: 3px solid var(--sw-a); box-shadow: inset 0 0 0 4px var(--sw-p), inset 0 0 0 5px var(--sw-a); }
+.ex-theme[aria-checked="true"]::before { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ex-theme[aria-checked="true"] { color: var(--accent); }
+.ex-actions { display: flex; gap: 10px; padding-top: 8px; }
+.ex-actions .btn { flex: 1; }
+
+.card-locked { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--muted); font-weight: 600; }
+.card-locked .i { width: 18px; height: 18px; }
+
+/* Skrini ya PIN iko juu ya madirisha yote (popover ndiyo tabaka la juu kabisa) */
+dialog.lock { margin: 0; border: 0; width: 100%; height: 100%; max-width: none; max-height: none; color: var(--ink); }
+dialog.lock:not([open]) { display: none; }
+dialog.lock::backdrop { background: var(--bg); }
+
+/* ---- Sauti ---- */
+.ed-audios { display: grid; gap: 8px; margin: 4px 0 12px; }
+.aud { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.aud-play { background: var(--accent); color: var(--accent-ink); border-radius: 50%; flex: none; width: 38px; height: 38px; }
+.aud-bar { flex: 1; min-width: 0; accent-color: var(--accent); }
+.aud-time { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card-audio { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.card-audio .i { width: 16px; height: 16px; }
+.recbar { position: absolute; left: 12px; right: 12px; bottom: 150px; z-index: 7; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); }
+.recbar[hidden] { display: none; }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #e53935; animation: recpulse 1s infinite; }
+@keyframes recpulse { 50% { opacity: .25; } }
+.rec-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rec-hint { flex: 1; color: var(--muted); font-size: .9rem; }
+.tool[data-cmd="mic"][aria-pressed="true"] { background: #e53935; color: #fff; }
+
+/* ---- Kuchora ---- */
+.drawdlg { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+.drawdlg[open] { display: flex; flex-direction: column; }
+.dr-top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
+.dr-spacer { flex: 1; }
+.dr-stage { flex: 1; min-height: 0; margin: 0 10px; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 14px rgba(0,0,0,.18); background: #fff; }
+#dr-canvas { display: block; touch-action: none; cursor: crosshair; }
+.dr-tools { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+.dr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dr-color, .dr-paper { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+.dr-color[aria-checked="true"], .dr-paper[aria-checked="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.dr-sizes, .dr-papers { display: flex; gap: 8px; align-items: center; }
+.dr-papers { margin-left: auto; }
+.dr-size { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.dr-size i { display: block; border-radius: 50%; background: var(--ink); }
+.dr-size[aria-checked="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+#dr-erase[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- Saa ya kikumbusho, fonti, upau wa zana ---- */
+.ed-tools { overflow-x: auto; scrollbar-width: none; }
+.ed-tools::-webkit-scrollbar { display: none; }
+.due-time { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: .9rem; color: var(--muted); }
+.due-time input { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 4px 8px; font: inherit; }
+.due-time button { border: 0; background: none; color: var(--muted); display: grid; place-items: center; width: 26px; height: 26px; cursor: pointer; }
+.ed-due { flex-wrap: wrap; }
+#editor[data-font="serif"] :is(.ed-title, .ed-body, .item input), .card[data-font="serif"] :is(.card-title, .card-body, .card-item) { font-family: 'Noto Serif', Georgia, 'Times New Roman', serif; }
+#editor[data-font="mono"] :is(.ed-title, .ed-body, .item input), .card[data-font="mono"] :is(.card-title, .card-body, .card-item) { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Roboto Mono', monospace; }
+#editor[data-font="hand"] :is(.ed-title, .ed-body, .item input), .card[data-font="hand"] :is(.card-title, .card-body, .card-item) { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Chalkboard SE', cursive; }
